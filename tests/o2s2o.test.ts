@@ -1,4 +1,8 @@
-import {describe, it, expect} from 'vitest'
+import {describe, it, expect, beforeAll} from 'vitest'
+
+const isPrebuild = process.env.VITEST_ENV_PREBUILD !== undefined
+
+
 import Serializer from "../src"
 
 
@@ -25,6 +29,7 @@ class Student {
 }
 
 describe('o2s2o', () => {
+    console.log(Serializer)
     const S = new (Serializer as any)()
     S.register({id: 'Point@1', ctor: Point})
     S.register({
@@ -75,6 +80,7 @@ describe('o2s2o', () => {
         const S3 = new (Serializer as any)()
         const obj = {a: 'true', b: '42', c: 'null', d: '1e3', e: 'nope'}
         const json = JSON.stringify(obj)
+        console.log(json)
         const back = S3.parse(json, {coerceScalars: true})
         expect(back.a).toBe(true)
         expect(back.b).toBe(42)

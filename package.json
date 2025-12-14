@@ -1,6 +1,6 @@
 {
   "name": "o2s2o",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "o2s2o: Object → Storage (JSON) → back to Object. Safe, readable de/serializer with class revival and built-ins.",
   "keywords": [
     "serializer",
@@ -27,15 +27,15 @@
   },
   "homepage": "https://github.com/Alireza-Tabatabaeian/o2s2o#readme",
   "type": "module",
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.mjs",
-  "types": "./dist/index.d.ts",
+  "main": "./dist/esm/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.cjs",
-      "default": "./dist/index.mjs"
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.cjs",
+      "types": "./dist/esm/index.d.ts",
+      "default": "./dist/esm/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -44,8 +44,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup",
-    "dev": "tsup --watch",
+    "build": "ts-build-wizard",
     "lint": "eslint 'src/**/*.{ts,tsx}'",
     "prepublishOnly": "npm run build",
     "test": "vitest run",
@@ -53,7 +52,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.5.2",
-    "tsup": "^8.0.2",
+    "ts-build-wizard": "^1.1.0",
+    "tsdown": "^0.15.0",
     "typescript": "^5.6.2",
     "vitest": "^3.2.4"
   }

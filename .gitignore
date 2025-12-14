@@ -31,3 +31,7 @@ pnpm-lock.yaml
 # Misc
 .DS_Store
 *.log
+dist
+node_modules
+.tmp-wizard
+.TSBW-BKUP

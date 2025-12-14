@@ -11,9 +11,11 @@ export const coerce = (x: any, on?: boolean) => {
     if (s === "false") return false
     if (s === "null") return null
     if (s === "undefined") return undefined
-    if (/^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s)) {
+    if (isNumber(s)) {
         const n = Number(s)
         if (Number.isFinite(n)) return n
     }
     return x
 }
+
+const isNumber = (s: string) => /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s)

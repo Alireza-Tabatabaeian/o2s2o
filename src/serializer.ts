@@ -1,4 +1,4 @@
-import {AutoHandler, DehydratedEnvelope,HydrationOptions} from './types'
+import {AutoHandler, Constructor, DehydratedEnvelope, HydrationOptions} from './types'
 import {coerce, isPlainObject} from "./tools"
 
 export class Serializer {
@@ -6,6 +6,33 @@ export class Serializer {
     private byId = new Map<string, AutoHandler<any>>()
     // map handlers by constructors
     private byCtor = new WeakMap<Function, AutoHandler<any>>()
+
+    private getByCtorName = (name: string) => {
+
+        let handler: AutoHandler<any> | undefined
+
+        const setHandler = (value: AutoHandler<any>) => {
+            if(!handler) {
+                if(value.ctor.name === name) handler = value
+            }
+        }
+
+        this.byId.forEach(setHandler)
+
+        return handler
+    }
+
+    constructor(constructors: Constructor[] = []) {
+        for (const ctor of constructors) {
+            const id = `ctorMap:${ctor.name}`
+            const handler : AutoHandler<any> = {
+                id,
+                ctor
+            }
+            this.byId.set(id, handler)
+            this.byCtor.set(ctor,handler)
+        }
+    }
 
     register<T>(handler: AutoHandler<T>) {
         this.byId.set(handler.id, handler)
@@ -85,7 +112,7 @@ export class Serializer {
             const keys = handler.keys ? handler.keys(val) : Object.keys(val)
             const data: Record<string, any> = {}
             for (const k of keys) data[k] = this.dehydrateAny(val[k])
-            return { handlerId: handler.id, data } as DehydratedEnvelope
+            return { handlerId: handler.id, ctorName: handler.ctor, data } as DehydratedEnvelope
         }
 
         // arrays
@@ -110,7 +137,7 @@ export class Serializer {
 
         // tagged envelope?
         const maybeEnv = val as Partial<DehydratedEnvelope>
-        const isEnvelope = ("handlerId" in maybeEnv) || ("ctorName" in maybeEnv && "data" in maybeEnv)
+        const isEnvelope = "data" in maybeEnv && ("handlerId" in maybeEnv || "ctorName" in maybeEnv)
         if (isEnvelope) {
             const env = val as DehydratedEnvelope
 
@@ -124,30 +151,15 @@ export class Serializer {
             const payload = this.hydrateAny(env.data, opts)
 
             // known handler id?
-            if (env.handlerId) {
-                const h = this.byId.get(env.handlerId)
-                if (h) {
-                    return h.construct ? h.construct(payload)
-                        : Object.assign(Object.create(h.ctor.prototype), payload)
-                }
-                // unknown id → fallthrough to payload
-                return payload
-            }
+            let chosen: AutoHandler<any> | undefined = env.handlerId ? this.byId.get(env.handlerId) : env.ctorName ? this.getByCtorName(env.ctorName) : undefined
+
 
             // ctorName path
-            let chosen: AutoHandler<any> | undefined
-            if (env.ctorName && opts.ctorMap?.[env.ctorName]) {
-                const ctor = opts.ctorMap[env.ctorName]!
+            if (!chosen && env.ctorName && opts.ctorMap?.[env.ctorName]) {
+                const ctor = opts.ctorMap[env.ctorName]
                 chosen = this.byCtor.get(ctor) ?? { id: `ctorMap:${env.ctorName}`, ctor }
             }
-            if (!chosen && env.ctorName) {
-                for (const [, h] of this.byId) {
-                    if (h.ctor.name === env.ctorName) {
-                        chosen = h
-                        break
-                    }
-                }
-            }
+
             if (!chosen && env.ctorName && opts.allowGlobalLookup) {
                 const ctor = (globalThis as any)[env.ctorName]
                 if (typeof ctor === "function") chosen = { id: `global:${env.ctorName}`, ctor }
@@ -163,7 +175,7 @@ export class Serializer {
         const out: Record<string, any> = {}
         for (const k of Object.keys(val)) out[k] = this.hydrateAny(val[k], opts)
         return out
-    };
+    }
 
     stringify(obj: any) {
         return JSON.stringify(this.dehydrateAny(obj))
