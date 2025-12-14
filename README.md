@@ -50,11 +50,14 @@ restored.p.len();              // 5
 restored.when instanceof Date; // true
 ```
 
+---
+
 ## API
 
 ### `new Serializer()`
 
 ### `register<T>(handler: AutoHandler<T>)`
+You can fully control how a class is dehydrated and reconstructed.
 Registers a class-type for auto dehydration/hydration.
 
 - `id`: stable string, versioned like `"Point@1"`
@@ -87,14 +90,21 @@ type HydrationOptions = {
 ### `stringify(obj: any): string` / `parse<T>(text: string, opts?: HydrationOptions): T`
 Friendly helpers around `JSON.stringify`/`JSON.parse` + (de)hydrate.
 
-## Built-ins supported
-- `Date` ↔ ISO string
-- `URL` ↔ string
-- `RegExp` ↔ `{source, flags}`
-- `Map` ↔ array of `[key, value]` (both sides recursively processed)
-- `Set` ↔ array of values
-- `Error` ↔ `{name, message, stack}`
-- `BigInt` ↔ string
+Handled automatically:
+
+- `Date`
+- `URL`
+- `RegExp` (with flags)
+- `Map`
+- `Set`
+- `Error`
+- `BigInt`
+- Arrays
+- Plain objects
+
+No registration required.
+
+---
 
 ## Patterns
 
@@ -113,6 +123,45 @@ S.register<Money>({ id: 'Money@1', ctor: Money, keys: m => ['cents','currency'],
 ```ts
 const restored = S.parse(json, { ctorMap: { Point, Money } });
 ```
+
+### Inject classes at Serializer initiation stage
+
+for simplicity, you can inject all the classes you might need when initiating a new serializer:
+
+```ts
+import Serializer from "o2s2o"
+import {User, LoginHistory, MetaData} from './myClasses'
+
+const serializer = new Serializer([User, LoginHistory, MetaData])
+serializer.parse(userData)
+```
+
+check o2s2o_constructor.test.ts from tests for better understanding.
+
+---
+
+## Design principles
+
+- **Explicit over implicit**
+- **Readable data over compact tricks**
+- **No mutation of prototypes**
+- **Hydration must be opt-in**
+- **Serialization must be deterministic**
+
+If an object cannot be safely reconstructed, it is returned as plain data.
+
+---
+
+## What this is not
+
+- Not a binary serializer
+- Not a schema validator
+- Not a replacement for databases
+- Not a magic revive function
+
+It does one thing, clearly.
+
+---
 
 ## FAQ
 

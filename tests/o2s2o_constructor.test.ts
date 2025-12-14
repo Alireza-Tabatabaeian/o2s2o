@@ -1,82 +1,98 @@
-import {describe, it, expect, beforeAll} from 'vitest'
-
-const isPrebuild = process.env.VITEST_ENV_PREBUILD !== undefined
-
-
-import Serializer from "../dist/esm/index"
+import {describe, it, expect} from 'vitest'
+import Serializer, {AutoHandler} from "../dist/esm/index"
 
 
-class Point {
-    constructor(public x: number, public y: number) {
+class User {
+    name: string
+    loginHistory = new LoginHistory()
+
+    constructor(name: string) {
+        this.name = name
     }
 
-    len() {
-        return Math.hypot(this.x, this.y)
+    greet() {
+        const lastLoggedIn = this.loginHistory.lastLogin
+        const lastLoginInfo = lastLoggedIn ? `welcome back, your last login info: ${lastLoggedIn.showInfo}` : 'this is your first visit, hope you enjoy it.'
+        return `Hello ${this.name}, ${lastLoginInfo}`
+    }
+    onLogin = (userAgent: string, ip: string) => this.loginHistory.setRecord(userAgent, ip)
+}
+
+class LoginHistory {
+    login_records : MetaData[]
+
+    constructor() {
+        this.login_records = []
+    }
+
+    get recordCounts() {
+        return this.login_records.length
+    }
+
+    get lastLogin() {
+        return this.recordCounts > 0 ? this.login_records[this.recordCounts - 1] : null
+    }
+
+    setRecord = (userAgent: string, ip: string) => {
+        this.login_records.push(new MetaData(userAgent, ip))
     }
 }
 
-class Student {
-    name: string
-    scores: number[] = []
-    constructor(name: string,scores: number[]) {
-        this.name = name
-        this.scores = scores
+class MetaData {
+    userAgent: string
+    ip: string
+    time: Date
+
+    constructor(userAgent: string, ip: string) {
+        this.userAgent = userAgent
+        this.ip = ip
+        this.time = new Date()
     }
 
-    avg() {
-        return this.scores.reduce((a, b) => a + b, 0) / this.scores.length
+    get showInfo() {
+        return `You last logged in at ${this.time} ip: ${this.ip} and device: ${this.userAgent}`
     }
 }
 
 describe('o2s2o', () => {
-    const S = new (Serializer as any)([Point,Student])
+    const S = new Serializer([User, LoginHistory, MetaData])
+    const user = new User('Alireza')
+    let stringifiedUser = ''
+    let hydratedUser: User
 
-    it('round-trips custom classes', () => {
-        const state = {p: new Point(3, 4), s: new Student('Ali', [18, 19, 20])}
-        const json = S.stringify(state)
-        const back = S.parse(json)
-        expect(back.p).toBeInstanceOf(Point)
-        expect(back.p.len()).toBe(5)
-        expect(back.s).toBeInstanceOf(Student)
-        expect(Math.round(back.s.avg() * 100) / 100).toBe(19)
+    it('recursive hydration and dehydration', () => {
+        stringifiedUser = S.stringify(user)
+        hydratedUser = S.parse(stringifiedUser)
+        expect(hydratedUser instanceof User).toBe(true)
+        expect(hydratedUser.greet()).toBe(`Hello Alireza, this is your first visit, hope you enjoy it.`)
+        expect(hydratedUser.loginHistory.recordCounts).toBe(0)
     })
 
-    it('handles built-ins', () => {
-        const rx = /foo\d+/gi
-        const when = new Date('2024-01-02T03:04:05Z')
-        const bag = new Map<any, any>([[new Point(1, 2), new Set([1, 2, 3])]])
-        const obj = {rx, when, bag}
-        const json = S.stringify(obj)
-        const back = S.parse(json)
-        expect(back.rx).toBeInstanceOf(RegExp)
-        expect(back.rx.flags.includes('g')).toBe(true)
-        expect(back.rx.test('foo7')).toBe(true)
-        expect(back.when).toBeInstanceOf(Date)
-        expect(back.bag).toBeInstanceOf(Map)
-        let k: any, v: any
-        [[k, v]] = Array.from(back.bag.entries())
-        expect(k).toBeInstanceOf(Point)
-        expect(v).toBeInstanceOf(Set)
+    it('add sub item', () => {
+        const ip = '127.0.0.1'
+        const agent = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'
+
+        user.onLogin(agent, ip)
+        stringifiedUser = S.stringify(user)
+        hydratedUser = S.parse(stringifiedUser)
+        expect(hydratedUser.loginHistory.recordCounts).toBe(1)
+        expect(hydratedUser.loginHistory.lastLogin === null).toBe(false)
+        expect(hydratedUser.loginHistory.lastLogin?.ip).toBe('127.0.0.1')
+        expect(hydratedUser.greet().includes('ip'))
     })
 
-    it('hydrates unknown classes using ctorMap', () => {
-        // dehydrate without registering Student (simulate older payload)
-        const S2 = new (Serializer as any)()
-        const payload = S2.stringify({s: new Student('A', [10])})
-        const back = S2.parse(payload, {ctorMap: {Student}})
-        expect(back.s).toBeInstanceOf(Student)
-    })
-
-    it('coerces scalars when asked', () => {
-        // simulate non-JSON sources (strings)
-        const S3 = new (Serializer as any)()
-        const obj = {a: 'true', b: '42', c: 'null', d: '1e3', e: 'nope'}
-        const json = JSON.stringify(obj)
-        const back = S3.parse(json, {coerceScalars: true})
-        expect(back.a).toBe(true)
-        expect(back.b).toBe(42)
-        expect(back.c).toBe(null)
-        expect(back.d).toBe(1000)
-        expect(back.e).toBe('nope')
+    it('do not dehydrate or hydrate user login records', () => {
+        const handler: AutoHandler<User> = {
+            id: '@user',
+            ctor: User,
+            keys: (_: User) => ['name'],
+            construct: (plain) => {return new User(plain.name)}
+        }
+        S.register(handler) // should override the first initiated handler
+        stringifiedUser = S.stringify(user)
+        expect(stringifiedUser.includes('ctorMap:User')).toBe(false) // handlerId should be `@user`
+        expect(stringifiedUser.includes('loginHistory')).toBe(false) // loginHistory should not be listed anymore
+        hydratedUser = S.parse(stringifiedUser)
+        expect(hydratedUser.loginHistory.recordCounts).toBe(0)
     })
 })

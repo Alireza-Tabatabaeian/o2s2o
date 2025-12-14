@@ -112,7 +112,7 @@ export class Serializer {
             const keys = handler.keys ? handler.keys(val) : Object.keys(val)
             const data: Record<string, any> = {}
             for (const k of keys) data[k] = this.dehydrateAny(val[k])
-            return { handlerId: handler.id, ctorName: handler.ctor, data } as DehydratedEnvelope
+            return { handlerId: handler.id, ctorName: handler.ctor.name, data } as DehydratedEnvelope
         }
 
         // arrays

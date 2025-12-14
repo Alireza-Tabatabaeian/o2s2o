@@ -1,6 +1,4 @@
-import {describe, it, expect, beforeAll} from 'vitest'
-
-const isPrebuild = process.env.VITEST_ENV_PREBUILD !== undefined
+import {describe, it, expect} from 'vitest'
 
 
 import Serializer from "../src"
