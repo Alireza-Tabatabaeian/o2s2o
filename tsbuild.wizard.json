@@ -1,0 +1,18 @@
+{
+  "entry": "src/index.ts",
+  "mergeInOne": false,
+  "outDir": "dist",
+  "formats": [
+    "esm",
+    "cjs",
+    "iife"
+  ],
+  "platform": "neutral",
+  "dts": true,
+  "sourcemap": true,
+  "minify": "iife",
+  "globalName": "O2S2O",
+  "formatDir": true,
+  "clean": true,
+  "autoExport": true
+}
